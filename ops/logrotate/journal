@@ -1,0 +1,10 @@
+/var/log/journal/*/*.journal {
+  rotate 7
+  maxage 3
+  compress
+  delaycompress
+  sharedscripts
+  postrotate
+    /usr/bin/systemctl kill --signal=USR1 systemd-journald.service
+  endscript
+}

@@ -29,7 +29,12 @@ Suggested directories:
 
 ## Log Rotation
 
-Recommended Docker logrotate example:
+Reusable logrotate examples are included in this repository:
+
+- `ops/logrotate/docker-logs`
+- `ops/logrotate/journal`
+
+Docker logrotate example:
 
 ```conf
 /var/lib/docker/containers/*/*.log* {
@@ -45,7 +50,7 @@ Recommended Docker logrotate example:
 }
 ```
 
-Recommended systemd journal rotation example:
+Systemd journal rotation example:
 
 ```conf
 /var/log/journal/*/*.journal {
@@ -72,6 +77,15 @@ Example operational cron entries:
 ```
 
 Review these before production use. The journal cleanup job is aggressive and may not fit every environment.
+
+Example install commands:
+
+```bash
+sudo cp ops/logrotate/docker-logs /etc/logrotate.d/docker-logs
+sudo cp ops/logrotate/journal /etc/logrotate.d/journal
+sudo logrotate -fv /etc/logrotate.d/docker-logs
+sudo logrotate -fv /etc/logrotate.d/journal
+```
 
 ## Disk Usage Alerting
 

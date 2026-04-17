@@ -47,9 +47,13 @@ It may run on smaller hardware, but stability and indexing performance will degr
 ```text
 .
 ├── .env.example
+├── .github
+│   └── workflows
+│       └── ci.yaml
 ├── .gitignore
 ├── CONTRIBUTING.md
 ├── LICENSE
+├── Makefile
 ├── README.md
 ├── config
 │   ├── elasticsearch.yml
@@ -58,6 +62,10 @@ It may run on smaller hardware, but stability and indexing performance will degr
 ├── docker-compose.yml
 ├── docs
 │   └── operations.md
+├── ops
+│   └── logrotate
+│       ├── docker-logs
+│       └── journal
 └── scripts
     └── volumeUtilizationAlert.sh
 ```
@@ -68,6 +76,7 @@ It may run on smaller hardware, but stability and indexing performance will degr
 - example environment file for secrets and host-specific values
 - Graylog and Elasticsearch baseline configuration
 - MongoDB config example
+- reusable logrotate examples under `ops/logrotate/`
 - disk usage alert script intended for cron
 - operational notes for log rotation, permissions, and first boot
 
@@ -143,16 +152,30 @@ Example GELF UDP test:
 echo '{"version":"1.1","host":"example.org","short_message":"Graylog test message","level":1}' | gzip | nc -u -w 10 YOUR_SERVER_IP 12201
 ```
 
-## Stability Notes
+## Why This Setup Is Stable
 
-This repository is intentionally opinionated. The setup includes a few practical choices that matter for a small production server:
+This repository is intentionally opinionated. The goal is not to expose every Graylog feature, but to keep a small single-node deployment predictable under normal operational load.
 
-- memory limits for every container
-- persistent journal for Graylog
-- Docker log rotation
-- dedicated low-disk alerting script
-- documented permission fix for Elasticsearch data
-- explicit external URI for Graylog behind DNS or a proxy
+The setup favors stability through a combination of practical guardrails:
+
+- persistent storage is separated from the OS disk, so Graylog data, journals, and search indices are not competing with the base system for space
+- Graylog keeps a persistent journal, which helps absorb bursts and reduces the chance of immediate message loss when Elasticsearch is under pressure
+- every service has an explicit memory budget, which matters on small VPS instances where unchecked containers can destabilize the host
+- Docker logs are rotated instead of growing without limit, which protects disk space during long-running operation
+- a low-disk alert script is included because disk exhaustion is one of the easiest ways to break a log server silently
+- the repository documents the common Elasticsearch permissions issue up front, which removes a very common first-boot failure mode
+- the stack is single-purpose and avoids unnecessary moving parts, making restart behavior and troubleshooting more predictable
+- external access is configured explicitly with `GRAYLOG_HTTP_EXTERNAL_URI`, which reduces confusion when Graylog sits behind DNS, NAT, or a reverse proxy
+
+In short: this is stable not because it is complex, but because the basics that usually break small self-hosted logging servers are handled deliberately.
+
+## Validation
+
+The repository includes a small developer workflow:
+
+- `make validate` checks the shell script syntax
+- `make validate` renders the Compose file with `.env.example`
+- GitHub Actions performs the same baseline checks on push and pull request
 
 ## Limitations
 
@@ -181,7 +204,7 @@ Operational notes are documented in [docs/operations.md](docs/operations.md).
 - add systemd units or Ansible provisioning
 - add backup and restore procedure
 - add health checks and container-level monitoring
-- add a GitHub Actions validation workflow for Compose and shell scripts
+- add restore drills and disaster recovery notes
 
 ## License
 

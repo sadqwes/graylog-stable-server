@@ -1,0 +1,11 @@
+/var/lib/docker/containers/*/*.log* {
+  rotate 7
+  daily
+  compress
+  size 50M
+  missingok
+  delaycompress
+  copytruncate
+  dateext
+  dateformat -%Y%m%d
+}

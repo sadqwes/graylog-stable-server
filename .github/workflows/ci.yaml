@@ -1,0 +1,46 @@
+name: Validate Graylog Repo
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate shell script syntax
+        run: bash -n scripts/volumeUtilizationAlert.sh
+
+      - name: Validate YAML syntax
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import sys
+
+          try:
+              import yaml
+          except ModuleNotFoundError:
+              print("PyYAML is not available in the runner environment", file=sys.stderr)
+              sys.exit(1)
+
+          files = [
+              Path("docker-compose.yml"),
+              Path(".github/workflows/ci.yaml"),
+              Path("config/elasticsearch.yml"),
+              Path("config/mongod.conf"),
+          ]
+
+          for path in files:
+              with path.open("r", encoding="utf-8") as fh:
+                  yaml.safe_load(fh)
+              print(f"Validated {path}")
+          PY
+
+      - name: Validate Docker Compose config
+        run: docker compose --env-file .env.example config -q
