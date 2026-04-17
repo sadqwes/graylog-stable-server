@@ -1,0 +1,7 @@
+cluster.name: "docker-cluster"
+http.max_content_length: "300mb"
+http.compression: true
+http.host: 172.0.0.3
+transport.host: 127.0.0.1
+# Replace with the server private IP used by Elasticsearch inside your host network.
+network.host: 10.0.0.10

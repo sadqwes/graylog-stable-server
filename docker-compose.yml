@@ -1,0 +1,100 @@
+version: "3.8"
+
+services:
+  mongodb:
+    image: mongo:latest
+    container_name: mongodb
+    user: "1000:1000"
+    restart: always
+    mem_limit: 512m
+    command: ["mongod", "--config", "/etc/mongod.conf"]
+    ports:
+      - "${MONGO_HOST}:27017:27017"
+    volumes:
+      - /mnt/graylogdata/mongo_data:/data/db
+      - /mnt/graylogdata/docker_logs:/var/log/docker
+      - ./config/mongod.conf:/etc/mongod.conf:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      web_network:
+        ipv4_address: 172.0.0.2
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch-oss:7.10.2
+    container_name: elasticsearch
+    user: "1000:1000"
+    restart: always
+    mem_limit: 1536m
+    environment:
+      ES_JAVA_OPTS: -Xms1g -Xmx1g
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    ports:
+      - "${ELASTICSEARCH_HOST}:9200:9200"
+      - "${ELASTICSEARCH_HOST}:9300:9300"
+    volumes:
+      - /mnt/graylogdata/es_data:/usr/share/elasticsearch/data
+      - ./config/elasticsearch.yml:/usr/share/elasticsearch/config/elasticsearch.yml:ro
+      - /mnt/graylogdata/docker_logs:/var/log/docker
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      web_network:
+        ipv4_address: 172.0.0.3
+
+  graylog:
+    image: graylog/graylog:4.2.5
+    container_name: graylog
+    user: "1000:1000"
+    restart: always
+    mem_limit: 1536m
+    depends_on:
+      - mongodb
+      - elasticsearch
+    links:
+      - mongodb:mongo
+      - elasticsearch
+    hostname: "${GRAYLOG_HOSTNAME}"
+    environment:
+      TZ: "${GRAYLOG_TIMEZONE}"
+      GRAYLOG_ROOT_TIMEZONE: "${GRAYLOG_TIMEZONE}"
+      GRAYLOG_PASSWORD_SECRET: "${GRAYLOG_PASSWORD_SECRET}"
+      GRAYLOG_ROOT_PASSWORD_SHA2: "${GRAYLOG_ROOT_PASSWORD_SHA2}"
+      GRAYLOG_HTTP_BIND_ADDRESS: "0.0.0.0:80"
+      GRAYLOG_HTTP_EXTERNAL_URI: "${GRAYLOG_HTTP_EXTERNAL_URI}"
+      GRAYLOG_SERVER_JAVA_OPTS: "-Xms1g -Xmx1g"
+    ports:
+      - "80:80"
+      - "8514:8514"
+      - "8514:8514/udp"
+      - "12201:12201"
+      - "12201:12201/udp"
+    volumes:
+      - /mnt/graylogdata/docker_logs:/var/log/docker
+      - /mnt/graylogdata/graylog_journal:/usr/share/graylog/data/journal
+      - /mnt/graylogdata/graylog_data:/usr/share/graylog/data
+      - ./config/graylog.conf:/usr/share/graylog/data/config/graylog.conf:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      web_network:
+        ipv4_address: 172.0.0.4
+
+networks:
+  web_network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.0.0.0/24
